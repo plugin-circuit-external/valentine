@@ -9,7 +9,10 @@
 */
 
 #include "PluginProcessor.h"
-#include "PluginEditor.h"
+
+#if !VALENTINE_HEADLESS
+    #include "PluginEditor.h"
+#endif
 
 #include "tote_bag/utils/tbl_math.hpp"
 
@@ -482,7 +485,11 @@ bool ValentineAudioProcessor::hasEditor() const
 
 juce::AudioProcessorEditor* ValentineAudioProcessor::createEditor()
 {
+#if VALENTINE_HEADLESS
+    return nullptr;
+#else
     return new ValentineAudioProcessorEditor (*this);
+#endif
 }
 
 //==============================================================================

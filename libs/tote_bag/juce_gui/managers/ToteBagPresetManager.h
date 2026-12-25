@@ -26,6 +26,7 @@ constexpr std::string_view directorySeparator = "/";
 namespace juce
 {
 class AudioProcessor;
+class FileChooser;
 }
 
 class ToteBagPresetManager
@@ -38,10 +39,10 @@ public:
     /** Returns the number of presets loaded to the local presets array */
     const int getNumberOfPresets();
 
-    /** Opens a modal window and saves preset to the selected location */
+    /** Opens a window and saves preset to the selected location */
     void savePresetToFile();
 
-    /** Opens a modal window and loads preset from the selected location */
+    /** Opens a window and loads preset from the selected location */
     void loadPresetFromFile();
 
     void loadPreset (int presetIndex);
@@ -62,6 +63,9 @@ public:
 
     void setPresetSavedCallback (PresetSavedCallback callback);
 
+    /** Iterates over the preset directory and adds the files to localPresets  */
+    void updatePresetList();
+
 private:
     /** Resets the processor to its default state, creating an "Untitled" preset */
     void createDefaultPreset();
@@ -70,8 +74,7 @@ private:
 
     void loadPreset (juce::File presetToLoad);
 
-    /** Iterates over the preset directory and adds the files to localPresets  */
-    void updatePresetList();
+    void chooseFileAndSave (const juce::File& initialFile);
 
     int findPresetIndex (const juce::String& presetName);
 
@@ -83,6 +86,8 @@ private:
     juce::AudioProcessor* processor;
 
     PresetSavedCallback onPresetSaved;
+
+    std::shared_ptr<juce::FileChooser> fileChooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ToteBagPresetManager)
 };

@@ -12,6 +12,10 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#if !VALENTINE_HEADLESS
+    #include <juce_gui_basics/juce_gui_basics.h>
+#endif
+
 ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
     : processor (inProcessor)
 {
@@ -28,39 +32,86 @@ ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
     updatePresetList();
 }
 
+#if !VALENTINE_HEADLESS
 void ToteBagPresetManager::savePresetToFile()
 {
-    const juce::String currentPresetPath = presetDirectory.getFullPathName()
-                                           + static_cast<std::string> (directorySeparator)
-                                           + currentPresetName;
+    #ifdef __EMSCRIPTEN__
+    // A browser's download asks for no name
+    auto* window =
+        new juce::AlertWindow ("Save preset", {}, juce::MessageBoxIconType::NoIcon);
+    window->addTextEditor ("name", currentPresetName);
+    window->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    window->enterModalState (
+        true,
+        juce::ModalCallbackFunction::create ([this, window] (int result) {
+            const auto name = juce::File::createLegalFileName (
+                window->getTextEditorContents ("name").trim());
 
-    juce::FileChooser chooser ("Save a file: ",
-                               juce::File (currentPresetPath),
-                               static_cast<std::string> (presetFileExtensionWildcard));
+            if (result == 1 && name.isNotEmpty())
+            {
+                chooseFileAndSave (presetDirectory.getChildFile (
+                    name + static_cast<std::string> (presetFileExtension)));
+            }
+        }),
+        true);
+    window->getTextEditor ("name")->grabKeyboardFocus();
+    #else
+    chooseFileAndSave (presetDirectory.getChildFile (currentPresetName));
+    #endif
+}
 
-    if (chooser.browseForFileToSave (true))
-    {
-        savePreset (chooser.getResult());
-    }
+void ToteBagPresetManager::chooseFileAndSave (const juce::File& initialFile)
+{
+    fileChooser = std::make_shared<juce::FileChooser> (
+        "Save a file: ",
+        initialFile,
+        static_cast<std::string> (presetFileExtensionWildcard));
+
+    fileChooser->launchAsync (juce::FileBrowserComponent::saveMode
+                                  | juce::FileBrowserComponent::canSelectFiles
+                                  | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [this] (const juce::FileChooser& chooser) {
+                                  const auto file = chooser.getResult();
+
+                                  if (file != juce::File())
+                                  {
+                                      savePreset (file);
+                                  }
+                              });
 }
 
 void ToteBagPresetManager::loadPresetFromFile()
 {
-    const juce::String currentPresetDirectory = presetDirectory.getFullPathName();
+    fileChooser = std::make_shared<juce::FileChooser> (
+        "Load a file: ",
+        presetDirectory,
+        static_cast<std::string> (presetFileExtensionWildcard));
 
-    if (currentPresetDirectory.isNotEmpty())
-    {
-        juce::FileChooser chooser (
-            "Load a file: ",
-            juce::File (currentPresetDirectory),
-            static_cast<std::string> (presetFileExtensionWildcard));
+    fileChooser->launchAsync (
+        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+        [this] (const juce::FileChooser& chooser) {
+            const auto file = chooser.getResult();
 
-        if (chooser.browseForFileToOpen())
-        {
-            loadPreset (chooser.getResult());
-        }
-    }
+            if (file != juce::File())
+            {
+    #ifdef __EMSCRIPTEN__
+                // The user can't put files into the preset directory
+                file.copyFileTo (presetDirectory.getChildFile (file.getFileName()));
+                updatePresetList();
+    #endif
+                loadPreset (file);
+
+    #ifdef __EMSCRIPTEN__
+                if (onPresetSaved)
+                {
+                    onPresetSaved();
+                }
+    #endif
+            }
+        });
 }
+#endif
 
 void ToteBagPresetManager::loadPreset (juce::File presetToLoad)
 {
@@ -164,6 +215,11 @@ void ToteBagPresetManager::savePreset (juce::File presetFile)
 
     // write the preset data to file
     presetFile.appendData (destinationData.getData(), destinationData.getSize());
+
+#ifdef __EMSCRIPTEN__
+    // The chooser's file goes to the user as a download, this one into the list
+    presetFile.copyFileTo (presetDirectory.getChildFile (presetFile.getFileName()));
+#endif
 
     updatePresetList();
 

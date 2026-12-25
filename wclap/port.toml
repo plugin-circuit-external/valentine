@@ -1,0 +1,37 @@
+title = "Valentine"
+description = "Compressor and distortion meant to pump and breathe"
+authors = ["Jose Diaz Rohena"]
+license = "GPL-3.0-only"
+own = ["libs/tote_bag"]
+homepage = "https://github.com/tote-bag-labs/valentine"
+
+[upstream]
+repository = "https://github.com/tote-bag-labs/valentine"
+commit = "e707669ab58a9af9d8fce9f5f7e9ce7b93bdd057"
+changes = "Built for WebAssembly, with the editor as a separate web module."
+
+[[component]]
+name = "ff_meters"
+license = "BSD-3-Clause"
+url = "https://github.com/ffAudio/ff_meters"
+copyright = ["Copyright (c) 2017 - 2020, Foleys Finest Audio Ltd. - Daniel Walz"]
+paths = ["libs/ff_meters"]
+notice = ["libs/ff_meters/LICENSE.md"]
+
+[[component]]
+name = "Roboto"
+kind = "font"
+license = "Apache-2.0"
+url = "https://github.com/googlefonts/roboto"
+copyright = ["Copyright 2011 Google Inc. All Rights Reserved."]
+paths = ["src/gui/assets/fonts/Roboto-Regular.ttf"]
+notice = ["kit:licenses/Apache-2.0.txt"]
+
+[[component]]
+name = "Roboto Mono"
+kind = "font"
+license = "Apache-2.0"
+url = "https://github.com/googlefonts/robotomono"
+copyright = ["Copyright 2015 The Roboto Mono Project Authors (https://github.com/googlefonts/robotomono)"]
+paths = ["src/gui/assets/fonts/RobotoMono-Regular.ttf", "src/gui/assets/fonts/RobotoMono-Medium.ttf"]
+notice = ["kit:licenses/Apache-2.0.txt"]
