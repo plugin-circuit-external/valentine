@@ -49,6 +49,7 @@ Not tested: the page in a native host, long sessions.
 - `ToteBagPresetManager` opens its file dialogs asynchronously, as pages have no others. In the web editor saving asks for a
   name, downloads the file and adds it to the list. A loaded file is added too, if it is a preset, and gets its file's name.
   `updatePresetList()` is public, because the presets arrive from the module after the manager was made.
+- A value that is "nan" in a preset or state becomes the parameter's default.
 - `PresetPanel` clears its callback when it is deleted, as a file dialog can now outlive it.
 
 The engine is unchanged. When no audio is processed, or in bypass, this editor lets the meters fall to zero (`editor.cpp`).

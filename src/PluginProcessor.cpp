@@ -616,6 +616,11 @@ void ValentineAudioProcessor::setStateInformation (const void* data, int sizeInB
                 newTree.removeProperty (presetID, nullptr);
             }
 
+            // A damaged file can have "nan", which would stay in the sound. Without a value it is the default
+            for (auto parameter : newTree)
+                if (!std::isfinite ((float) parameter["value"]))
+                    parameter.removeProperty ("value", nullptr);
+
             presetIsLoading = true;
             treeState.replaceState (newTree);
             presetIsLoading = false;
