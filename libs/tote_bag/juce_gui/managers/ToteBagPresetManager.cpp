@@ -123,6 +123,21 @@ void ToteBagPresetManager::loadPresetFromFile()
 #endif
 
 #ifdef __EMSCRIPTEN__
+juce::String ToteBagPresetManager::getExistingPresetName (const juce::String& name)
+{
+    // The host's file system may not tell upper from lower case
+    updatePresetList();
+    for (const auto& existing : presetList)
+    {
+        if (existing.equalsIgnoreCase (name))
+        {
+            return existing;
+        }
+    }
+
+    return {};
+}
+
 void ToteBagPresetManager::importPreset (const juce::File& file)
 {
     juce::MemoryBlock ownState, data;
@@ -149,12 +164,42 @@ void ToteBagPresetManager::importPreset (const juce::File& file)
         name = name.dropLastCharacters (extension.length());
     }
 
-    // The user can't put files into the preset directory, so it gets a copy. The name
-    // in it has to be the file's, or the preset isn't found in the list.
-    const auto preset = presetDirectory.getChildFile (getLegalPresetFileName (name));
-    xml->setAttribute ("PresetName", preset.getFileNameWithoutExtension());
-    juce::AudioProcessor::copyXmlToBinary (*xml, data);
-    preset.replaceWithData (data.getData(), data.getSize());
+    // The user can't put files into the preset directory, so it gets a copy. It never
+    // replaces another preset: it gets a free name, or if the same preset is already
+    // there, that one is loaded.
+    auto preset = presetDirectory.getChildFile (getLegalPresetFileName (name));
+    const auto baseName = preset.getFileNameWithoutExtension();
+
+    for (int number = 2;; ++number)
+    {
+        // The name in it has to be the file's, or the preset isn't found in the list
+        xml->setAttribute ("PresetName", preset.getFileNameWithoutExtension());
+
+        const auto existingName = getExistingPresetName (preset.getFileNameWithoutExtension());
+        if (existingName.isEmpty())
+        {
+            juce::AudioProcessor::copyXmlToBinary (*xml, data);
+            preset.replaceWithData (data.getData(), data.getSize());
+            break;
+        }
+
+        const auto existing = presetDirectory.getChildFile (existingName + extension);
+        juce::MemoryBlock existingData;
+        existing.loadFileAsData (existingData);
+        if (const auto existingXml = getXml (existingData))
+        {
+            existingXml->setAttribute ("PresetName", preset.getFileNameWithoutExtension());
+            if (existingXml->isEquivalentTo (xml.get(), true))
+            {
+                preset = existing;
+                break;
+            }
+        }
+
+        // A name is cut after 124 characters, the number has to stay
+        preset = presetDirectory.getChildFile (getLegalPresetFileName (
+            baseName.substring (0, 112) + " " + juce::String (number)));
+    }
 
     updatePresetList();
     loadPreset (preset);

@@ -33,7 +33,8 @@ Apple's `exp10` and denormals kept in the native build, all of them are identica
 - Saved and loaded presets are only kept between sessions if the host gives the plugin a folder (not tested). The original keeps
   them in "Documents/Tote Bag/Valentine".
 - There is no way to delete a preset, as in the original, where one deletes the file.
-- Saving or loading a preset under a name that is in the list replaces that preset without asking.
+- Saving a preset under a name that is in the list replaces that preset without asking. Loading a file replaces none: if another
+  preset has its name, it becomes "MyPreset 2".
 - Names lose the characters a file can't have, such as `#`, `,` and `/`, and every `~` and `.` at the start, and are cut after 124.
   Without any left the preset is called "Untitled".
 - The link to GitHub on the info page opens a new tab. A native host may ignore it.

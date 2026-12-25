@@ -79,6 +79,9 @@ private:
 #ifdef __EMSCRIPTEN__
     /** Loads a file the user has picked and adds it to the preset directory */
     void importPreset (const juce::File& file);
+
+    /** The name of a preset in the directory, whatever its case, or an empty string */
+    juce::String getExistingPresetName (const juce::String& name);
 #endif
 
     int findPresetIndex (const juce::String& presetName);
