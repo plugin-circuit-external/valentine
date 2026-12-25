@@ -39,7 +39,12 @@ namespace
 juce::String getLegalPresetFileName (const juce::String& presetName)
 {
     const juce::String extension (static_cast<std::string> (presetFileExtension));
-    const auto name = juce::File::createLegalFileName (presetName).trim();
+
+    // juce::File takes a name that starts with ~ for an absolute path, and browsers
+    // remove dots at the start of a download's name
+    const auto name = juce::File::createLegalFileName (presetName)
+                          .trimCharactersAtStart ("~. \t")
+                          .trim();
 
     return juce::File::createLegalFileName ((name.isEmpty() ? "Untitled" : name)
                                             + extension);
