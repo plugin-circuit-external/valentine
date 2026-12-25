@@ -54,6 +54,9 @@ PresetPanel::PresetPanel (ToteBagPresetManager& pManager,
 PresetPanel::~PresetPanel()
 {
     stopTimer();
+
+    // A file dialog can outlive this panel
+    presetManager.setPresetSavedCallback (nullptr);
 }
 
 void PresetPanel::paint (juce::Graphics& g)

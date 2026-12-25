@@ -32,6 +32,21 @@ ToteBagPresetManager::ToteBagPresetManager (juce::AudioProcessor* inProcessor)
     updatePresetList();
 }
 
+#ifdef __EMSCRIPTEN__
+namespace
+{
+/** The file's name for a preset, which is also the one that is displayed and saved in the state. */
+juce::String getLegalPresetFileName (const juce::String& presetName)
+{
+    const juce::String extension (static_cast<std::string> (presetFileExtension));
+    const auto name = juce::File::createLegalFileName (presetName).trim();
+
+    return juce::File::createLegalFileName ((name.isEmpty() ? "Untitled" : name)
+                                            + extension);
+}
+} // namespace
+#endif
+
 #if !VALENTINE_HEADLESS
 void ToteBagPresetManager::savePresetToFile()
 {
@@ -45,13 +60,10 @@ void ToteBagPresetManager::savePresetToFile()
     window->enterModalState (
         true,
         juce::ModalCallbackFunction::create ([this, window] (int result) {
-            const auto name = juce::File::createLegalFileName (
-                window->getTextEditorContents ("name").trim());
-
-            if (result == 1 && name.isNotEmpty())
+            if (result == 1)
             {
                 chooseFileAndSave (presetDirectory.getChildFile (
-                    name + static_cast<std::string> (presetFileExtension)));
+                    getLegalPresetFileName (window->getTextEditorContents ("name"))));
             }
         }),
         true);
@@ -96,20 +108,56 @@ void ToteBagPresetManager::loadPresetFromFile()
             if (file != juce::File())
             {
     #ifdef __EMSCRIPTEN__
-                // The user can't put files into the preset directory
-                file.copyFileTo (presetDirectory.getChildFile (file.getFileName()));
-                updatePresetList();
-    #endif
+                importPreset (file);
+    #else
                 loadPreset (file);
-
-    #ifdef __EMSCRIPTEN__
-                if (onPresetSaved)
-                {
-                    onPresetSaved();
-                }
     #endif
             }
         });
+}
+#endif
+
+#ifdef __EMSCRIPTEN__
+void ToteBagPresetManager::importPreset (const juce::File& file)
+{
+    juce::MemoryBlock ownState, data;
+    processor->getStateInformation (ownState);
+    file.loadFileAsData (data);
+
+    const auto getXml = [] (const juce::MemoryBlock& state) {
+        return juce::AudioProcessor::getXmlFromBinary (
+            state.getData(),
+            static_cast<int> (state.getSize()));
+    };
+    const auto ownXml = getXml (ownState);
+    const auto xml = getXml (data);
+
+    if (ownXml == nullptr || xml == nullptr || !xml->hasTagName (ownXml->getTagName()))
+    {
+        return; // not one of our presets
+    }
+
+    const juce::String extension (static_cast<std::string> (presetFileExtension));
+    auto name = file.getFileName();
+    if (name.endsWithIgnoreCase (extension))
+    {
+        name = name.dropLastCharacters (extension.length());
+    }
+
+    // The user can't put files into the preset directory, so it gets a copy. The name
+    // in it has to be the file's, or the preset isn't found in the list.
+    const auto preset = presetDirectory.getChildFile (getLegalPresetFileName (name));
+    xml->setAttribute ("PresetName", preset.getFileNameWithoutExtension());
+    juce::AudioProcessor::copyXmlToBinary (*xml, data);
+    preset.replaceWithData (data.getData(), data.getSize());
+
+    updatePresetList();
+    loadPreset (preset);
+
+    if (onPresetSaved)
+    {
+        onPresetSaved();
+    }
 }
 #endif
 

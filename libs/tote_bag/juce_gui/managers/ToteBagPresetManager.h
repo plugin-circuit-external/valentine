@@ -76,6 +76,11 @@ private:
 
     void chooseFileAndSave (const juce::File& initialFile);
 
+#ifdef __EMSCRIPTEN__
+    /** Loads a file the user has picked and adds it to the preset directory */
+    void importPreset (const juce::File& file);
+#endif
+
     int findPresetIndex (const juce::String& presetName);
 
     juce::File presetDirectory;

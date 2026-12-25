@@ -37,12 +37,12 @@ struct App
 
     // what the module has
     juce::String presetName;
-    std::map<juce::String, juce::MemoryBlock> presets;
+    wclap_juce::FileSync files { getPresetFolder() };
 
     juce::AudioBuffer<float> levels { 2, 8192 }, silence { 1, 1 };
     bool viewReceived = false, userResized = false;
     int lastWidth = 0, lastHeight = 0;
-    double pixelRatio = 1.0, startTime = -1.0, lastScan = 0.0;
+    double pixelRatio = 1.0, startTime = -1.0;
 };
 
 App* app = nullptr;
@@ -101,15 +101,9 @@ void receiveFrame (juce::uint8 type, const juce::uint8* payload, size_t size)
 {
     auto& p = *app->processor;
 
-    if (type == kPreset)
+    if (type == kFile)
     {
-        // One that was saved here meanwhile is newer
-        juce::String name;
-        if (juce::MemoryBlock contents; UserPresets::read (payload, size, name, contents) && app->presets.count (name) == 0)
-        {
-            app->presets[name] = contents;
-            UserPresets().add (name, contents);
-        }
+        app->files.receive (payload, size);
     }
     else if (type == kView && ! app->viewReceived)
     {
@@ -144,7 +138,7 @@ void receiveFrame (juce::uint8 type, const juce::uint8* payload, size_t size)
     }
 }
 
-void sendEdits (double timeMs)
+void sendEdits()
 {
     auto& p = *app->processor;
 
@@ -155,19 +149,8 @@ void sendEdits (double timeMs)
         p.updateHostDisplay (juce::AudioProcessor::ChangeDetails().withNonParameterStateChanged (true));
     }
 
-    // The editor writes saved and loaded ones into the folder
-    if (timeMs - app->lastScan > 300.0)
-    {
-        app->lastScan = timeMs;
-        for (const auto& [name, contents] : UserPresets().list())
-        {
-            if (const auto known = app->presets.find (name); known != app->presets.end() && known->second == contents)
-                continue;
-            app->presets[name] = contents;
-            const auto preset = UserPresets::write (name, contents);
-            app->bridge->sendPluginFrame (kPreset, preset.getData(), preset.getSize());
-        }
-    }
+    // The editor writes saved and loaded presets into the folder
+    app->files.sendChanges ([] (const auto& frame) { app->bridge->sendPluginFrame (kFile, frame.data(), frame.size()); }, 4 << 20);
 }
 } // namespace
 
@@ -227,7 +210,7 @@ EMSCRIPTEN_KEEPALIVE int wclap_ui_frame (double timeMs)
     if (app->editor != nullptr)
     {
         followSize();
-        sendEdits (timeMs);
+        sendEdits();
     }
 
     app->bridge->flush();

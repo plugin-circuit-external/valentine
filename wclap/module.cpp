@@ -18,11 +18,9 @@ struct Page final : wclap_juce::PageExtension
 {
     void receive (juce::AudioProcessor& processor, std::uint8_t type, const void* payload, std::size_t size) override
     {
-        if (type == kPreset)
+        if (type == kFile)
         {
-            juce::String name;
-            if (juce::MemoryBlock contents; UserPresets::read (payload, size, name, contents))
-                presets.add (name, contents);
+            files.receive (payload, size);
         }
         else if (type == kView)
         {
@@ -31,7 +29,11 @@ struct Page final : wclap_juce::PageExtension
         }
     }
 
-    void opened() override { justOpened = true; }
+    void opened() override
+    {
+        files.forget();
+        justOpened = true;
+    }
 
     void update (juce::AudioProcessor& processor, const Sender& send) override
     {
@@ -41,14 +43,12 @@ struct Page final : wclap_juce::PageExtension
         const auto isNew = take (p.getInputMeterSource(), meters.input) | take (p.getOutputMeterSource(), meters.output);
         meters.reduction = p.getGrMeterSource().getReductionLevel (0);
 
-        if (std::exchange (justOpened, false))
+        if (justOpened)
         {
-            for (const auto& [name, contents] : presets.list())
-            {
-                const auto preset = UserPresets::write (name, contents);
-                send (kPreset, preset.getData(), preset.getSize());
-            }
+            if (! files.sendChanges ([&] (const auto& frame) { send (kFile, frame.data(), frame.size()); }, 1 << 20))
+                return;
 
+            justOpened = false;
             const int32_t width = p.getSavedGUIwidth();
             send (kView, &width, sizeof (width));
         }
@@ -73,7 +73,7 @@ private:
         return isNew;
     }
 
-    UserPresets presets;
+    wclap_juce::FileSync files { getPresetFolder() };
     bool justOpened = false;
 };
 } // namespace
